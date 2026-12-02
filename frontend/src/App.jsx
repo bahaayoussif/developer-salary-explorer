@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { get } from './api'
 import { Bars, Stat } from './ui'
+import Estimate from './Estimate'
 
 const money = (v) => (v == null ? '-' : `$${Math.round(v).toLocaleString()}`)
+const MIN_GROUP = 30
+const tooSmall = (what) => `No ${what} has ${MIN_GROUP} or more responses in this selection, so there is no reliable median to show. Try a wider filter.`
 const rows = (list) => list.map((r) => ({ label: `${r.label} (${r.responses})`, value: r.median_salary }))
 
 export default function App() {
@@ -45,9 +48,10 @@ export default function App() {
           </div>
           <div className="grid">
             <div className="card"><h2>By years of experience</h2><Bars rows={rows(report.by_experience)} format={money} /></div>
-            <div className="card"><h2>By language</h2><Bars rows={rows(report.by_language)} format={money} /></div>
+            <div className="card"><h2>By language</h2><Bars rows={rows(report.by_language)} format={money} empty={tooSmall('language')} /></div>
           </div>
-          <div className="card"><h2>By country{devType ? ` for ${devType}` : ''}</h2><Bars rows={rows(report.by_country)} format={money} /></div>
+          <div className="card"><h2>By country{devType ? ` for ${devType}` : ''}</h2><Bars rows={rows(report.by_country)} format={money} empty={tooSmall('country')} /></div>
+          <Estimate country={country} devType={devType} money={money} />
         </>
       )}
     </div>

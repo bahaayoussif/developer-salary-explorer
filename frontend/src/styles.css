@@ -7,7 +7,7 @@ h2 { margin: 0 0 8px; font-size: 16px; }
 p { margin: 0; }
 .sub { color: var(--dim); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.row { display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 button, select, input, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
 textarea { width: 100%; min-height: 120px; }
@@ -27,6 +27,7 @@ th { color: var(--dim); font-weight: 600; font-size: 13px; }
 .bar { display: grid; grid-template-columns: 150px 1fr 90px; gap: 8px; align-items: center; font-size: 13px; }
 .bar i { display: block; height: 14px; background: var(--accent); border-radius: 3px; min-width: 2px; }
 .bar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.estimate { display: flex; flex-wrap: wrap; gap: 24px; align-items: baseline; }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
 .legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--c); margin-right: 5px; }
 .map { height: 420px; border-radius: 8px; border: 1px solid var(--line); }

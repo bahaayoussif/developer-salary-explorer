@@ -73,9 +73,12 @@ def test_model_beats_the_country_median_on_the_sample():
 
 def test_model_and_predict_endpoints():
     f = client.get("/api/filters").json()
-    assert client.get("/api/model").json()["model"]["mae"] > 0
+    report = client.get("/api/model").json()
+    assert report["model"]["mae"] > 0
+    assert f["countries"][0] in report["options"]["country"] and report["options"]["remote"]
     junior = client.get("/api/predict", params={"country": f["countries"][0], "dev_type": f["dev_types"][0], "years": 1}).json()
     senior = client.get("/api/predict", params={"country": f["countries"][0], "dev_type": f["dev_types"][0], "years": 15}).json()
     assert 0 < junior["predicted_salary"] < senior["predicted_salary"]
+    assert 0 < junior["typical_error_pct"] < 1
     # a country the model never saw and no other details still gets an answer
     assert client.get("/api/predict", params={"country": "Atlantis"}).json()["predicted_salary"] > 0

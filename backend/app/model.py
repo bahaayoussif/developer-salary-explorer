@@ -57,6 +57,12 @@ def predict(model: Pipeline, rows: pd.DataFrame) -> np.ndarray:
     return np.exp(model.predict(features(rows)))
 
 
+def options(df: pd.DataFrame) -> dict:
+    """The answers the model has its own coefficient for, most common first."""
+    counts = {name: df[name].dropna().value_counts() for name in CATEGORICAL}
+    return {name: c[c >= MIN_CATEGORY].index.tolist() for name, c in counts.items()}
+
+
 def _country_median(train_df: pd.DataFrame, test_df: pd.DataFrame) -> np.ndarray:
     medians = train_df.groupby("country").salary.median()
     return test_df.country.map(medians).fillna(train_df.salary.median()).to_numpy()

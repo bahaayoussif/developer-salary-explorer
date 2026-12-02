@@ -40,7 +40,7 @@ def filters():
 @app.get("/api/model")
 def model_report():
     """Held-out error of the salary model next to a country-median baseline."""
-    return {**model_metrics(), "is_sample": DATA_PATH.name == analysis.SAMPLE_CSV}
+    return {**model_metrics(), "options": model.options(survey()), "is_sample": DATA_PATH.name == analysis.SAMPLE_CSV}
 
 
 @app.get("/api/predict")
@@ -51,7 +51,8 @@ def predict(country: str, dev_type: str | None = None, years: float | None = Non
     row = pd.DataFrame([{"country": country, "dev_type": dev_type, "years": years, "remote": remote,
                          "employment": employment, "seniority": seniority, "org_size": org_size, "education": education}])
     return {"predicted_salary": float(model.predict(salary_model(), row)[0]),
-            "typical_error": model_metrics()["model"]["median_abs_error"]}
+            "typical_error": model_metrics()["model"]["median_abs_error"],
+            "typical_error_pct": model_metrics()["model"]["median_abs_pct_error"]}
 
 
 @app.get("/api/report")

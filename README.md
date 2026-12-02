@@ -52,6 +52,7 @@ backend image and the app serves real data.
 - `app/model.py`: the salary model and its evaluation.
 - `app/main.py`: `GET /api/filters`, `GET /api/report?country=&dev_type=`, `GET /api/model` (error metrics),
   `GET /api/predict?country=&dev_type=&years=&remote=` (one predicted salary).
+- `frontend/src/App.jsx`: the page. `frontend/src/Estimate.jsx`: the salary estimate card.
 
 ## Use real data
 
@@ -116,4 +117,5 @@ about $21,000, so read it as a rough estimate.
 - Groups with fewer than 30 responses are hidden to avoid noisy medians.
 - Only 39% of respondents (12,164 of 30,903) gave usable pay, so the results describe the people who chose to answer that question.
 - The model explains a bit over half of the variation in log salary. It knows nothing about city, industry, equity or bonuses.
-- The page shows the medians only. The model is available through the API and is not in the interface yet.
+- The estimate on the page uses country, role, years, work setting, seniority and organisation size. Employment type and education are only available through the API.
+- Only 70% of the cleaned responses list languages (8,513 of 12,164), so the language chart is empty for small selections: 11 of the 44 listed countries have no language with 30 responses.

@@ -12,8 +12,9 @@ export function Stat({ label, value }) {
   )
 }
 
-// Horizontal bars. rows: [{ label, value }]
-export function Bars({ rows, format = (v) => v }) {
+// Horizontal bars. rows: [{ label, value }]. empty is shown when there are no rows.
+export function Bars({ rows, format = (v) => v, empty = 'No data for this selection.' }) {
+  if (!rows.length) return <p className="sub">{empty}</p>
   const max = Math.max(...rows.map((r) => r.value), 1e-9)
   return (
     <div className="bars">
