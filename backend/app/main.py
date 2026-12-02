@@ -1,17 +1,15 @@
 """FastAPI service for the salary explorer."""
 from __future__ import annotations
 
-import os
 from functools import lru_cache
-from pathlib import Path
 
+import pandas as pd
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import analysis, sample
+from . import analysis, model, sample
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA_PATH = Path(os.getenv("SURVEY_CSV", ROOT / "data" / "sample_survey.csv"))
+DATA_PATH = analysis.default_path()
 
 app = FastAPI(title="Developer Salary Explorer")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -24,9 +22,36 @@ def survey():
     return analysis.load(DATA_PATH)
 
 
+@lru_cache
+def salary_model():
+    return model.train(survey())
+
+
+@lru_cache
+def model_metrics():
+    return model.evaluate(survey())
+
+
 @app.get("/api/filters")
 def filters():
-    return {**analysis.filters(survey()), "is_sample": DATA_PATH.name == "sample_survey.csv"}
+    return {**analysis.filters(survey()), "is_sample": DATA_PATH.name == analysis.SAMPLE_CSV}
+
+
+@app.get("/api/model")
+def model_report():
+    """Held-out error of the salary model next to a country-median baseline."""
+    return {**model_metrics(), "is_sample": DATA_PATH.name == analysis.SAMPLE_CSV}
+
+
+@app.get("/api/predict")
+def predict(country: str, dev_type: str | None = None, years: float | None = None, remote: str | None = None,
+            employment: str | None = None, seniority: str | None = None, org_size: str | None = None,
+            education: str | None = None):
+    """Predicted annual USD salary for one profile. Anything left out is treated as unknown."""
+    row = pd.DataFrame([{"country": country, "dev_type": dev_type, "years": years, "remote": remote,
+                         "employment": employment, "seniority": seniority, "org_size": org_size, "education": education}])
+    return {"predicted_salary": float(model.predict(salary_model(), row)[0]),
+            "typical_error": model_metrics()["model"]["median_abs_error"]}
 
 
 @app.get("/api/report")

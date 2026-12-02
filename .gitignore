@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Real survey download (122 MB); get it from https://survey.stackoverflow.co
+backend/data/survey_results_public.csv

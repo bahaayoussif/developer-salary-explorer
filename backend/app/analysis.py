@@ -1,33 +1,93 @@
 """Load a Stack Overflow Developer Survey export and answer salary questions.
 
-Column names follow recent survey years. If your year differs, edit COLUMNS.
+Column names changed between survey years; COLUMNS lists the names to try for each field.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
 
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+REAL_CSV, SAMPLE_CSV = "survey_results_public.csv", "sample_survey.csv"
+
+# Our name -> the survey's name, newest survey year first. The first one found in the file wins.
 COLUMNS = {
-    "country": "Country",
-    "dev_type": "DevType",
-    "years": "YearsCodePro",
-    "salary": "ConvertedCompYearly",
-    "languages": "LanguageHaveWorkedWith",
-    "remote": "RemoteWork",
+    "country": ["Country"],
+    "dev_type": ["Role", "DevType"],
+    "years": ["WorkExp", "YearsCodePro"],
+    "salary": ["ConvertedCompYearly"],
+    "languages": ["LanguagesHaveWorkedWith", "LanguageHaveWorkedWith"],
+    "remote": ["WorkSetting", "RemoteWork"],
+    "employment": ["Employment"],
+    "seniority": ["ICorPM"],
+    "org_size": ["OrgSize"],
+    "education": ["Education", "EdLevel"],
 }
+REQUIRED = ("country", "salary")
 SALARY_RANGE = (1_000, 1_000_000)  # drop obvious data-entry outliers
+MAX_YEARS = 51  # "More than 50 years"; larger numeric answers are capped here
+NOT_WORKING = {"Student", "Not employed", "Retired", "I prefer not to say"}  # their "salary" is not a developer wage
+NOT_A_COUNTRY = {"Nomadic"}
+# The survey lists a few countries under two spellings and truncates some long names.
+COUNTRY_NAMES = {
+    "United States of America": "United States",
+    "United Kingdom of Great Britain and Northern Ireland": "United Kingdom",
+    "Russian Federation": "Russia",
+    "Republic of Korea": "South Korea",
+    "Democratic People's Republic of Korea": "North Korea",
+    "Republic of Moldova": "Moldova",
+    "Republic of North Macedonia": "North Macedonia",
+    "Hong Kong (S.A.R.)": "Hong Kong",
+    "Iran, Islamic Republic of...": "Iran",
+    "Venezuela, Bolivarian Republic of...": "Venezuela",
+    "Congo, Republic of the...": "Republic of the Congo",
+    "Viet Nam": "Vietnam",
+    "Syrian Arab Republic": "Syria",
+    "Libyan Arab Jamahiriya": "Libya",
+    "United Republic of Tanzania": "Tanzania",
+    "Lao People's Democratic Republic": "Laos",
+    "Brunei Darussalam": "Brunei",
+}
 EXPERIENCE_BINS = [(0, 2, "0-2"), (3, 5, "3-5"), (6, 10, "6-10"), (11, 20, "11-20"), (21, 99, "21+")]
 
 
+def default_path() -> Path:
+    """SURVEY_CSV if set, else the real survey when it has been dropped into data/, else the bundled sample."""
+    if os.getenv("SURVEY_CSV"):
+        return Path(os.environ["SURVEY_CSV"])
+    real = DATA_DIR / REAL_CSV
+    return real if real.exists() else DATA_DIR / SAMPLE_CSV
+
+
+def clean_country(country: pd.Series) -> pd.Series:
+    country = country.astype("string").str.strip().replace(COUNTRY_NAMES)
+    return country.mask(country.isin(NOT_A_COUNTRY) | (country == "")).astype(object)
+
+
+def clean_salary(salary: pd.Series) -> pd.Series:
+    """Annual USD pay as a number; anything unparseable or outside SALARY_RANGE becomes missing."""
+    if not pd.api.types.is_numeric_dtype(salary):
+        salary = salary.astype("string").str.replace(r"[,$\s]", "", regex=True)
+    salary = pd.to_numeric(salary, errors="coerce")
+    return salary.where(salary.between(*SALARY_RANGE))
+
+
 def load(path: Path) -> pd.DataFrame:
-    raw = pd.read_csv(path, usecols=lambda c: c in COLUMNS.values(), low_memory=False)
-    df = raw.rename(columns={v: k for k, v in COLUMNS.items()})
+    header = pd.read_csv(path, nrows=0, encoding="utf-8-sig").columns
+    found = {name: next((c for c in options if c in header), None) for name, options in COLUMNS.items()}
+    missing = [name for name in REQUIRED if not found[name]]
+    if missing:
+        raise ValueError(f"{path.name} has no column for {missing}; edit COLUMNS in app/analysis.py")
+    raw = pd.read_csv(path, usecols=[c for c in found.values() if c], low_memory=False, encoding="utf-8-sig")
+    df = raw.rename(columns={c: name for name, c in found.items() if c}).reindex(columns=list(COLUMNS))
     df["years"] = pd.to_numeric(
-        df["years"].replace({"Less than 1 year": 0.5, "More than 50 years": 51}), errors="coerce")
-    df["salary"] = pd.to_numeric(df["salary"], errors="coerce")
+        df["years"].replace({"Less than 1 year": 0.5, "More than 50 years": MAX_YEARS}), errors="coerce").clip(upper=MAX_YEARS)
+    df["salary"] = clean_salary(df["salary"])
+    df["country"] = clean_country(df["country"])
     df = df.dropna(subset=["salary", "country"])
-    df = df[df.salary.between(*SALARY_RANGE)]
+    df = df[~df.employment.isin(NOT_WORKING)]
     df["dev_type"] = df["dev_type"].fillna("Unknown").str.split(";").str[0]
     return df.reset_index(drop=True)
 
